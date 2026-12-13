@@ -1,0 +1,11 @@
+[package]
+name = "rails-solid-cable"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "PostgreSQL interop helpers for Rust sidecars beside Rails 8 (unencrypted Solid Cable, LISTEN/NOTIFY wakeups, advisory leases, UTF-8/NUL guards)"
+
+[dependencies]
+sha2.workspace = true
+tokio-postgres.workspace = true
+tokio.workspace = true

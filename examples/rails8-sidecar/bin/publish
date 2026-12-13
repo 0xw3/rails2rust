@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+case "${PUBLISHER:-rust}" in
+  rust) exec "${SIDECAR:-../../target/debug/rails8-sidecar}" publish ;;
+  ruby) exec bundle exec ruby publish.rb ;;
+  *) echo "PUBLISHER must be rust or ruby" >&2; exit 2 ;;
+esac

@@ -1,0 +1,10 @@
+*
+!Cargo.toml
+!Cargo.lock
+!Gemfile
+!Gemfile.lock
+!crates
+!crates/**
+!examples
+!examples/rails8-sidecar
+!examples/rails8-sidecar/**

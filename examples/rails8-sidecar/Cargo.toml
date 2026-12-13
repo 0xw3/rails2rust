@@ -1,0 +1,12 @@
+[package]
+name = "rails8-sidecar"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+rails-solid-cable = { path = "../../crates/rails-solid-cable" }
+rails-bridge-hmac = { path = "../../crates/rails-bridge-hmac" }
+tokio-postgres.workspace = true
+tokio.workspace = true

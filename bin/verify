@@ -1,0 +1,70 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+export CARGO_BUILD_JOBS=1 RUST_TEST_THREADS=1 PARALLEL_WORKERS=1
+check_load() {
+  if [ "$(uname)" = Darwin ]; then
+    uptime
+    pmset -g therm
+    vm_stat | grep -E 'Pages free|compressor'
+  fi
+}
+mode=${1:-local}
+case "$mode" in
+  --docker)
+    check_load
+    nice -n 15 docker build -f examples/rails8-sidecar/Dockerfile -t rails2rust-lab:local .
+    ;;
+  local)
+    bundle check
+    cargo fmt --all --check
+    check_load
+    nice -n 15 cargo clippy --workspace --locked --all-targets -- -D warnings
+    check_load
+    nice -n 15 cargo test --workspace --locked
+    check_load
+    nice -n 15 cargo build --locked -p rails8-sidecar
+    export SIDECAR="${CARGO_TARGET_DIR:-target}/debug/rails8-sidecar"
+    case "$SIDECAR" in /*) ;; *) SIDECAR="$PWD/$SIDECAR" ;; esac
+    ;;
+  *) echo "usage: bin/verify [--docker]" >&2; exit 2 ;;
+esac
+
+check_load
+name="rails2rust-test-$(openssl rand -hex 8)"
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+BRIDGE_HMAC_SECRET=$(openssl rand -hex 32)
+export POSTGRES_PASSWORD BRIDGE_HMAC_SECRET
+if [ "$mode" = "--docker" ]; then
+  set -- --network none
+else
+  set -- -p 127.0.0.1::5432
+fi
+docker run --cpus 2 --memory 2g --name "$name" -d "$@" \
+  -e POSTGRES_PASSWORD -e POSTGRES_DB=lab_primary postgres:18.7 >/dev/null
+trap 'docker rm -fv "$name-app" "$name" >/dev/null 2>&1 || true' EXIT
+trap 'exit 1' INT TERM
+attempt=0
+until docker exec "$name" pg_isready -h 127.0.0.1 -U postgres -d lab_primary >/dev/null 2>&1; do
+  attempt=$((attempt + 1))
+  [ "$attempt" -lt 45 ] || exit 1
+  sleep 1
+done
+docker exec "$name" createdb -U postgres lab_cable
+if [ "$mode" = "--docker" ]; then
+  port=5432
+else
+  port=$(docker port "$name" 5432/tcp | awk -F: '/^127\.0\.0\.1:/ {print $NF}')
+  test -n "$port"
+fi
+base="postgresql://postgres:$POSTGRES_PASSWORD@127.0.0.1:$port"
+export LAB_PRIMARY_URL="$base/lab_primary" LAB_CABLE_URL="$base/lab_cable"
+unset POSTGRES_PASSWORD
+check_load
+if [ "$mode" = "--docker" ]; then
+  docker run --cpus 2 --memory 2g --rm --name "$name-app" --network "container:$name" \
+    -e LAB_PRIMARY_URL -e LAB_CABLE_URL -e BRIDGE_HMAC_SECRET --entrypoint bundle \
+    rails2rust-lab:local exec ruby examples/rails8-sidecar/verify.rb
+else
+  nice -n 15 bundle exec ruby examples/rails8-sidecar/verify.rb
+fi

@@ -1,0 +1,5 @@
+test:
+  primary:
+    url: <%= ENV.fetch("LAB_PRIMARY_URL") %>
+  cable:
+    url: <%= ENV.fetch("LAB_CABLE_URL") %>

@@ -1,0 +1,11 @@
+[package]
+name = "rails-bridge-hmac"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Sign internal POST requests for a Rails event receiver"
+
+[dependencies]
+hmac = "0.12.1"
+sha2.workspace = true
+hex = "0.4.3"
